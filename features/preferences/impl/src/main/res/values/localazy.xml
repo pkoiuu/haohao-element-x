@@ -134,4 +134,14 @@ If you proceed, some of your settings may change."</string>
   <string name="troubleshoot_notifications_entry_point_push_history_title">"Push history"</string>
   <string name="troubleshoot_notifications_entry_point_section">"Troubleshoot"</string>
   <string name="troubleshoot_notifications_entry_point_title">"Troubleshoot notifications"</string>
+  <string name="screen_push_optimization_title">"Push optimization"</string>
+  <string name="screen_push_optimization_battery_title">"Battery optimization whitelist"</string>
+  <string name="screen_push_optimization_battery_desc">"Allow the app to stay connected in the background for real-time notifications"</string>
+  <string name="screen_push_optimization_notification_title">"Notification permission"</string>
+  <string name="screen_push_optimization_notification_desc">"Allow the app to show new message notifications"</string>
+  <string name="screen_push_optimization_autostart_title">"Auto-start permission"</string>
+  <string name="screen_push_optimization_autostart_desc">"Allow the app to auto-start and run in the background (%s)"</string>
+  <string name="screen_push_optimization_status_done">"Enabled"</string>
+  <string name="screen_push_optimization_status_todo">"Enable"</string>
+  <string name="screen_push_optimization_status_manual">"Manual"</string>
 </resources>

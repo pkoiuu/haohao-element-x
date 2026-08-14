@@ -22,6 +22,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import io.element.android.libraries.pushproviders.api.PushOptimizationPrefs
 import java.util.UUID
 
 private const val LOG_TAG = "EmbeddedNtfyDist"
@@ -161,6 +162,12 @@ class EmbeddedNtfyDistributor : BroadcastReceiver() {
 
         // 启动 WebSocket 连接接收推送消息
         startWebSocket(context, topic)
+
+        // HaohaoChat v26.06.6: 注册周期自愈任务（15 分钟检查一次推送服务健康状态）
+        PushSelfHealScheduler.enqueue(context)
+
+        // HaohaoChat v26.06.6: 标记推送已注册，用于首次自动弹出推送优化引导页
+        PushOptimizationPrefs.markPushRegistered(context)
     }
 
     /**

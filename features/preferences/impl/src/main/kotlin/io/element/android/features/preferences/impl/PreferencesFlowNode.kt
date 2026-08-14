@@ -33,6 +33,7 @@ import io.element.android.features.preferences.impl.developer.DeveloperSettingsN
 import io.element.android.features.preferences.impl.labs.LabsNode
 import io.element.android.features.preferences.impl.notifications.NotificationSettingsNode
 import io.element.android.features.preferences.impl.notifications.edit.EditDefaultNotificationSettingNode
+import io.element.android.features.preferences.impl.pushoptimization.PushOptimizationNode
 import io.element.android.features.preferences.impl.root.PreferencesRootNode
 import io.element.android.features.preferences.impl.user.editprofile.EditUserProfileNode
 import io.element.android.libraries.architecture.BackstackView
@@ -73,6 +74,9 @@ class PreferencesFlowNode(
 
         @Parcelize
         data object DeveloperSettings : NavTarget
+
+        @Parcelize
+        data object PushOptimization : NavTarget
 
         @Parcelize
         data object AdvancedSettings : NavTarget
@@ -151,6 +155,10 @@ class PreferencesFlowNode(
                         backstack.push(NavTarget.NotificationSettings)
                     }
 
+                    override fun navigateToPushOptimization() {
+                        backstack.push(NavTarget.PushOptimization)
+                    }
+
                     override fun navigateToLockScreenSettings() {
                         backstack.push(NavTarget.LockScreenSettings)
                     }
@@ -200,6 +208,18 @@ class PreferencesFlowNode(
                     }
                 }
                 createNode<DeveloperSettingsNode>(buildContext, listOf(developerSettingsCallback))
+            }
+            NavTarget.PushOptimization -> {
+                val callback = object : PushOptimizationNode.Callback {
+                    override fun onBack() {
+                        if (backstack.canPop()) {
+                            backstack.pop()
+                        } else {
+                            navigateUp()
+                        }
+                    }
+                }
+                createNode<PushOptimizationNode>(buildContext, listOf(callback))
             }
             NavTarget.Labs -> {
                 val callback = object : LabsNode.Callback {

@@ -71,6 +71,8 @@ class BootReceiver : BroadcastReceiver() {
                 ExistingWorkPolicy.REPLACE,
                 request
             )
+            // HaohaoChat v26.06.6: 同时注册周期自愈任务（15 分钟兜底检查）
+            PushSelfHealScheduler.enqueue(context)
             Log.i(LOG_TAG, "✅ Scheduled PushServiceRecoveryWorker for boot start")
         } catch (e: Exception) {
             Log.e(LOG_TAG, "❌ Failed to schedule service start, trying direct start", e)

@@ -67,7 +67,10 @@ dependencies {
     implementation(projects.libraries.mediapickers.api)
     implementation(projects.libraries.mediaupload.api)
     implementation(projects.libraries.permissions.api)
+    implementation(projects.libraries.permissions.noop)
     implementation(projects.libraries.push.api)
+    // HaohaoChat v26.06.6: 推送优化引导页 Presenter 注入 BatteryOptimization（push.impl）
+    implementation(projects.libraries.push.impl)
     implementation(projects.libraries.pushproviders.api)
     implementation(projects.libraries.sessionStorage.api)
     implementation(projects.libraries.uiUtils)

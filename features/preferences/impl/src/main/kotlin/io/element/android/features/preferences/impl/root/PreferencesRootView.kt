@@ -59,6 +59,7 @@ fun PreferencesRootView(
     onOpenAdvancedSettings: () -> Unit,
     onOpenLabs: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
+    onOpenPushOptimization: () -> Unit,
     onOpenUserProfile: (MatrixUser) -> Unit,
     onOpenBlockedUsers: () -> Unit,
     onSignOutClick: () -> Unit,
@@ -100,6 +101,7 @@ fun PreferencesRootView(
         ManageAppSection(
             state = state,
             onOpenNotificationSettings = onOpenNotificationSettings,
+            onOpenPushOptimization = onOpenPushOptimization,
             onOpenLockScreenSettings = onOpenLockScreenSettings,
             onSecureBackupClick = onSecureBackupClick,
         )
@@ -167,6 +169,7 @@ private fun ColumnScope.MultiAccountSection(
 private fun ColumnScope.ManageAppSection(
     state: PreferencesRootState,
     onOpenNotificationSettings: () -> Unit,
+    onOpenPushOptimization: () -> Unit,
     onOpenLockScreenSettings: () -> Unit,
     onSecureBackupClick: () -> Unit,
 ) {
@@ -174,6 +177,12 @@ private fun ColumnScope.ManageAppSection(
         headlineContent = { Text(stringResource(id = R.string.screen_notification_settings_title)) },
         leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Notifications())),
         onClick = onOpenNotificationSettings,
+    )
+    // HaohaoChat v26.06.6: 推送优化入口（电池白名单 / 通知权限 / 自启动）
+    ListItem(
+        headlineContent = { Text(stringResource(id = R.string.screen_push_optimization_title)) },
+        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Shield())),
+        onClick = onOpenPushOptimization,
     )
     ListItem(
         headlineContent = { Text(stringResource(id = CommonStrings.common_screen_lock)) },
@@ -357,6 +366,7 @@ private fun ContentToPreview(state: PreferencesRootState) {
         onManageAccountClick = {},
         onLinkNewDeviceClick = {},
         onOpenNotificationSettings = {},
+        onOpenPushOptimization = {},
         onOpenLockScreenSettings = {},
         onOpenUserProfile = {},
         onOpenBlockedUsers = {},

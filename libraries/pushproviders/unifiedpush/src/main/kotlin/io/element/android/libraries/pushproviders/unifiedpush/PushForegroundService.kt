@@ -164,21 +164,38 @@ class PushForegroundService : Service() {
         stopSelf(startId)
     }
 
+    // HaohaoChat v26.06.6: 用户从最近任务划掉 App 时自动恢复推送服务
+    // Manifest 已设 stopWithTask="false"，正常情况下服务不会被划掉而停；
+    // 此兜底用于部分 ROM 强制杀进程/任务后，尽快恢复推送连接。
+    // Android 12+ 后台禁止直接 startForegroundService，必须走 WorkManager expedited。
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        Log.w(LOG_TAG, "onTaskRemoved: task removed, scheduling push service recovery")
+        // 立即走 expedited 重启（配额耗尽时降级为普通任务）
+        scheduleRecoveryViaWorkManager(expedited = true)
+        // 周期自愈兜底（15 分钟内必恢复）
+        PushSelfHealScheduler.enqueue(this)
+    }
+
     /**
      * 通过 WorkManager 安排服务恢复
      * Android 15+ FGS 超时后不能直接重启 FGS，必须通过 WorkManager expedited
+     *
+     * @param expedited 是否使用 expedited 请求（onTaskRemoved 划掉任务时用，获取临时前台豁免）
      */
-    private fun scheduleRecoveryViaWorkManager() {
+    private fun scheduleRecoveryViaWorkManager(expedited: Boolean = false) {
         try {
-            val request = androidx.work.OneTimeWorkRequestBuilder<PushServiceRecoveryWorker>()
-                .setInitialDelay(5, java.util.concurrent.TimeUnit.SECONDS)
-                .build()
+            val builder = androidx.work.OneTimeWorkRequestBuilder<PushServiceRecoveryWorker>()
+                .setInitialDelay(if (expedited) 0 else 5, java.util.concurrent.TimeUnit.SECONDS)
+            if (expedited) {
+                builder.setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            }
             androidx.work.WorkManager.getInstance(this).enqueueUniqueWork(
                 "push_service_recovery",
                 androidx.work.ExistingWorkPolicy.REPLACE,
-                request
+                builder.build()
             )
-            Log.i(LOG_TAG, "Scheduled PushServiceRecoveryWorker via WorkManager")
+            Log.i(LOG_TAG, "Scheduled PushServiceRecoveryWorker via WorkManager (expedited=$expedited)")
         } catch (e: Exception) {
             Log.e(LOG_TAG, "Failed to schedule recovery worker", e)
         }

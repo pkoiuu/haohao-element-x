@@ -133,4 +133,14 @@
   <string name="troubleshoot_notifications_entry_point_push_history_title">"推送历史"</string>
   <string name="troubleshoot_notifications_entry_point_section">"排查问题"</string>
   <string name="troubleshoot_notifications_entry_point_title">"排查通知问题"</string>
+  <string name="screen_push_optimization_title">"推送优化"</string>
+  <string name="screen_push_optimization_battery_title">"电池优化白名单"</string>
+  <string name="screen_push_optimization_battery_desc">"允许应用在后台保持推送连接，实现实时通知"</string>
+  <string name="screen_push_optimization_notification_title">"通知权限"</string>
+  <string name="screen_push_optimization_notification_desc">"允许应用显示新消息通知"</string>
+  <string name="screen_push_optimization_autostart_title">"自启动权限"</string>
+  <string name="screen_push_optimization_autostart_desc">"允许应用开机自启与后台运行（%s）"</string>
+  <string name="screen_push_optimization_status_done">"已开启"</string>
+  <string name="screen_push_optimization_status_todo">"去开启"</string>
+  <string name="screen_push_optimization_status_manual">"需手动开启"</string>
 </resources>

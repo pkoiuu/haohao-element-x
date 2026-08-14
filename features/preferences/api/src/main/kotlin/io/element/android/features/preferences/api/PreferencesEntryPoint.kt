@@ -31,6 +31,9 @@ interface PreferencesEntryPoint : FeatureEntryPoint {
 
         @Parcelize
         data object DeveloperSettings : InitialTarget
+
+        @Parcelize
+        data object PushOptimization : InitialTarget
     }
 
     data class Params(val initialElement: InitialTarget) : NodeInputs

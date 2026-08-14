@@ -17,7 +17,7 @@
  * - onFailure 检查 HTTP 403，认证失败时停止重连
  *
  * P2 修复:
- * - 最大重连次数 20 次，超出后通知上层
+ * - 无限重连（v26.06.6 移除 20 次上限）：指数退避封顶 60s 后保持 60s 间隔持续重连，不再放弃
  * - 切换 topic 时重置 lastMessageId
  * - disconnect() 完全清理所有引用，防止内存泄漏
  * - 添加 URL 编码
@@ -117,7 +117,9 @@ class NtfyWebSocketClient(
     var onAuthFailed: (() -> Unit)? = null
 
     companion object {
-        private const val MAX_RECONNECT_ATTEMPTS = 20
+        // HaohaoChat v26.06.6: 移除重连次数上限，改为无限重连（60s 退避封顶）。
+        // 此前 20 次上限耗尽后 WebSocket 永久断开，只能依赖系统事件恢复，导致推送延迟 1-4 小时。
+        // 现在与 PushSelfHealWorker 周期自愈双保险：连接层永不放弃，应用层 15 分钟兜底检查。
     }
 
     fun restoreLastMessageId(id: String?) {
@@ -289,17 +291,12 @@ class NtfyWebSocketClient(
      * 调度重连
      *
      * 使用 reconnectScope (独立于主 scope) 避免自取消。
-     * 指数退避: 3s → 6s → 12s → 24s → 48s → 60s (最大)
-     * 最大重连次数: 20 次
+     * 指数退避: 3s → 6s → 12s → 24s → 48s → 60s (最大，之后保持 60s 间隔持续重连)
+     * 无限重连: 不再有次数上限（HaohaoChat v26.06.6）
      *
      * @param myEpoch 发起重连时的连接代数，重连前检查是否已过时
      */
     private fun scheduleReconnect(topic: String, onMessage: (String) -> Unit, myEpoch: Int) {
-        if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
-            Log.e(LOG_TAG, "🚫 Max reconnect attempts ($MAX_RECONNECT_ATTEMPTS) reached, giving up")
-            return
-        }
-
         reconnectScope.launch {
             reconnectAttempts++
             val baseDelay = min(3000L * (1L shl min(reconnectAttempts - 1, 5)), 60_000L)
