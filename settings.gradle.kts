@@ -6,15 +6,29 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
+// HaohaoChat: GitHub Actions 运行器访问 maven.aliyun.com 镜像返回 502（2026-08-14 实测），
+// Gradle 对 HTTP 5xx 不回退到后续仓库 → CI 上必须官方仓库优先。
+// 本地构建（国内网络）保持 aliyun 优先以加速。
+// GitHub Actions 自动设置 CI=true，本地不设置。
+// 注：pluginManagement/dependencyResolutionManagement 块内不能引用脚本级变量，直接内联判断。
+
 pluginManagement {
     repositories {
         includeBuild("plugins")
         gradlePluginPortal()
-        maven("https://maven.aliyun.com/repository/gradle-plugin")
-        maven("https://maven.aliyun.com/repository/google")
-        maven("https://maven.aliyun.com/repository/public")
-        google()
-        mavenCentral()
+        if (System.getenv("CI") != null) {
+            google()
+            mavenCentral()
+            maven("https://maven.aliyun.com/repository/gradle-plugin")
+            maven("https://maven.aliyun.com/repository/google")
+            maven("https://maven.aliyun.com/repository/public")
+        } else {
+            maven("https://maven.aliyun.com/repository/gradle-plugin")
+            maven("https://maven.aliyun.com/repository/google")
+            maven("https://maven.aliyun.com/repository/public")
+            google()
+            mavenCentral()
+        }
     }
 }
 dependencyResolutionManagement {
@@ -27,10 +41,17 @@ dependencyResolutionManagement {
                 includeModule("com.github.philburk", "jsyn")
             }
         }
-        maven("https://maven.aliyun.com/repository/google")
-        maven("https://maven.aliyun.com/repository/public")
-        google()
-        mavenCentral()
+        if (System.getenv("CI") != null) {
+            google()
+            mavenCentral()
+            maven("https://maven.aliyun.com/repository/google")
+            maven("https://maven.aliyun.com/repository/public")
+        } else {
+            maven("https://maven.aliyun.com/repository/google")
+            maven("https://maven.aliyun.com/repository/public")
+            google()
+            mavenCentral()
+        }
         // HaohaoChat: 移除 repo1.maven.org（与 mavenCentral() 完全重复）和 flatDir（指向不存在的目录）
     }
 }
