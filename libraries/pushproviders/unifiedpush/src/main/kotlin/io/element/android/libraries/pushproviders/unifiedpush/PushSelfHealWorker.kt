@@ -17,8 +17,6 @@
 package io.element.android.libraries.pushproviders.unifiedpush
 
 import android.content.Context
-import android.content.Intent
-import android.os.Build
 import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkManager
@@ -68,21 +66,28 @@ class PushSelfHealWorker(
             return Result.success()
         }
 
-        // 服务没了 → 重启前台服务（Android 8+ 用 startForegroundService）
-        Log.w(LOG_TAG, "FGS is dead, restarting PushForegroundService (topic=$topic)")
+        // 服务没了 → 通过 expedited WorkManager 中转重启前台服务
+        // HaohaoChat v26.06.7 修复: 原实现直接 startForegroundService()，在 Android 12+
+        // 后台场景（白名单外设备）抛 ForegroundServiceStartNotAllowedException → catch 后
+        // Result.retry() 无限静默失败，"周期自愈"承诺实际不生效。
+        // 现与 BootReceiver/onTimeout/onTaskRemoved 路径统一：走 expedited Worker 获取
+        // 短时间前台执行权限后合法重启 FGS。
+        Log.w(LOG_TAG, "FGS is dead, scheduling restart via expedited PushServiceRecoveryWorker (topic=$topic)")
         return try {
-            val serviceIntent = Intent(appContext, PushForegroundService::class.java)
-                .putExtra("topic", topic)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                appContext.startForegroundService(serviceIntent)
-            } else {
-                appContext.startService(serviceIntent)
-            }
-            Log.i(LOG_TAG, "✅ PushForegroundService restart initiated")
+            val request = androidx.work.OneTimeWorkRequestBuilder<PushServiceRecoveryWorker>()
+                .setInitialDelay(1, java.util.concurrent.TimeUnit.SECONDS) // 短延迟等待系统就绪
+                .setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .build()
+            androidx.work.WorkManager.getInstance(appContext).enqueueUniqueWork(
+                "push_self_heal_service_start",
+                androidx.work.ExistingWorkPolicy.REPLACE,
+                request,
+            )
+            Log.i(LOG_TAG, "✅ Scheduled expedited PushServiceRecoveryWorker to restart FGS")
             PushSelfHealScheduler.enqueue(appContext)
             Result.success()
         } catch (e: Exception) {
-            Log.e(LOG_TAG, "❌ Failed to restart PushForegroundService, will retry", e)
+            Log.e(LOG_TAG, "❌ Failed to schedule recovery worker, will retry", e)
             Result.retry()
         }
     }

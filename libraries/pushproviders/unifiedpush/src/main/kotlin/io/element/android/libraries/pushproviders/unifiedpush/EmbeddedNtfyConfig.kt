@@ -23,9 +23,11 @@ data class EmbeddedNtfyConfig(
     val serverUrl: String = "https://notify.hhj520.top",
     /** topic 前缀 */
     val topicPrefix: String = "up_",
-    /** WebSocket 心跳间隔（秒）— 15s 确保在 nginx proxy_read_timeout 之前发送 ping
-     *  OkHttp 的 PING/PONG 机制也依赖此间隔检测半开连接 */
-    val heartbeatIntervalSeconds: Long = 15L,
+    /** WebSocket 心跳间隔（秒）— v26.06.7 由 15s 调整为 45s
+     *  服务端 nginx proxy_read_timeout=3600s（2026-12-12 实核），45s 远小于超时值；
+     *  减少 PING 频率可显著降低蜂窝 radio 唤醒次数（15s→45s = 唤醒频率降 3 倍）。
+     *  OkHttp 的 PING/PONG 机制依赖此间隔检测半开连接（最坏检测延迟 = 2×45s） */
+    val heartbeatIntervalSeconds: Long = 45L,
     /** 连接超时（秒） */
     val connectTimeoutSeconds: Long = 10L,
     /** 读取超时（秒）— 已废弃，OkHttp WebSocket 内部强制设为 0，不依赖此值 */

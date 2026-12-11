@@ -23,6 +23,8 @@ import io.element.android.libraries.push.impl.PushDatabase
 import io.element.android.libraries.push.impl.db.PushHistory
 import io.element.android.libraries.push.impl.db.PushRequest
 import io.element.android.services.toolbox.api.systemclock.SystemClock
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.time.Instant
 
 @ContributesBinding(AppScope::class)
@@ -64,7 +66,7 @@ class DefaultPushHistoryService(
         }
     }
 
-    override fun onPushResult(
+    override suspend fun onPushResult(
         providerInfo: String,
         eventId: EventId?,
         roomId: RoomId?,
@@ -91,19 +93,23 @@ class DefaultPushHistoryService(
             }
         }.takeIf { it.isNotEmpty() }
 
-        pushDatabase.pushHistoryQueries.insertPushHistory(
-            PushHistory(
-                pushDate = systemClock.epochMillis(),
-                providerInfo = providerInfo,
-                eventId = eventId?.value,
-                roomId = roomId?.value,
-                sessionId = sessionId?.value,
-                hasBeenResolved = if (hasBeenResolved) 1 else 0,
-                comment = finalComment,
+        // HaohaoChat v26.06.7: 同步 SQLite 写移到 IO 调度器执行（onPushResult 已改 suspend，
+        // 调用方均在协程内），避免曾发生的主线程阻塞写库
+        withContext(Dispatchers.IO) {
+            pushDatabase.pushHistoryQueries.insertPushHistory(
+                PushHistory(
+                    pushDate = systemClock.epochMillis(),
+                    providerInfo = providerInfo,
+                    eventId = eventId?.value,
+                    roomId = roomId?.value,
+                    sessionId = sessionId?.value,
+                    hasBeenResolved = if (hasBeenResolved) 1 else 0,
+                    comment = finalComment,
+                )
             )
-        )
 
-        // Keep only the last 1_000 events
-        pushDatabase.pushHistoryQueries.removeOldest(1_000)
+            // Keep only the last 1_000 events
+            pushDatabase.pushHistoryQueries.removeOldest(1_000)
+        }
     }
 }

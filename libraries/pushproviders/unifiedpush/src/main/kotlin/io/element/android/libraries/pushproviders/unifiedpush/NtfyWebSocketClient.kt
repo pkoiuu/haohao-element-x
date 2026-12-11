@@ -67,19 +67,10 @@ class NtfyWebSocketClient(
     @Volatile private var messageListener: ((message: String) -> Unit)? = null
 
     /**
-     * OkHttp 客户端单例
-     *
-     * OkHttp 官方文档强烈建议共享同一个 OkHttpClient 实例。
-     * 每次新建会导致线程池和连接池泄漏。
-     * pingInterval=15s 确保 OkHttp 自动检测半开连接 (PING/PONG 机制)。
+     * OkHttp 客户端 (HaohaoChat v26.06.7: 进程级共享单例，见 companion object 说明)
      */
-    private val httpClient: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(config.connectTimeoutSeconds, TimeUnit.SECONDS)
-            .writeTimeout(10, TimeUnit.SECONDS)
-            .pingInterval(config.heartbeatIntervalSeconds, TimeUnit.SECONDS)
-            .build()
-    }
+    private val httpClient: OkHttpClient
+        get() = getOrCreateHttpClient(config)
 
     /**
      * 独立的重连 scope
@@ -109,6 +100,12 @@ class NtfyWebSocketClient(
     @Volatile
     private var authFailed = false
 
+    /**
+     * 断网感知钩子 (HaohaoChat v26.06.7)
+     * 由 PushForegroundService 注入 ConnectivityManager 查询，避免断网期间每 60s 空转重连
+     */
+    var isNetworkAvailable: (() -> Boolean)? = null
+
     var onMessageIdUpdated: ((id: String) -> Unit)? = null
 
     /**
@@ -120,6 +117,36 @@ class NtfyWebSocketClient(
         // HaohaoChat v26.06.6: 移除重连次数上限，改为无限重连（60s 退避封顶）。
         // 此前 20 次上限耗尽后 WebSocket 永久断开，只能依赖系统事件恢复，导致推送延迟 1-4 小时。
         // 现在与 PushSelfHealWorker 周期自愈双保险：连接层永不放弃，应用层 15 分钟兜底检查。
+
+        /**
+         * OkHttp 客户端进程级单例 (HaohaoChat v26.06.7 修复)
+         *
+         * 原实现是实例级 by lazy: PushForegroundService 每次 startWebSocket 都 new
+         * NtfyWebSocketClient()，网络回调每次触发也新建 → 每个"单例"各持一套线程池+连接池，
+         * 反复重连即反复泄漏（注释自称单例化，实际是伪单例）。
+         * OkHttp 官方文档强烈建议全进程共享同一个 OkHttpClient 实例。
+         *
+         * 注意: pingInterval 取自默认 config 的 heartbeatIntervalSeconds。
+         * 若外部自定义 config 的心跳间隔，与单例 pingInterval 不同则以单例值为准
+         * （当前本项目 config 为单例值，无差异）。
+         */
+        @Volatile
+        private var sharedHttpClient: OkHttpClient? = null
+
+        private fun getOrCreateHttpClient(config: EmbeddedNtfyConfig): OkHttpClient {
+            // 双重检查锁定: 避免并发创建多份
+            sharedHttpClient?.let { return it }
+            synchronized(this) {
+                sharedHttpClient?.let { return it }
+                val client = OkHttpClient.Builder()
+                    .connectTimeout(config.connectTimeoutSeconds, TimeUnit.SECONDS)
+                    .writeTimeout(10, TimeUnit.SECONDS)
+                    .pingInterval(config.heartbeatIntervalSeconds, TimeUnit.SECONDS)
+                    .build()
+                sharedHttpClient = client
+                return client
+            }
+        }
     }
 
     fun restoreLastMessageId(id: String?) {
@@ -305,10 +332,17 @@ class NtfyWebSocketClient(
             Log.w(LOG_TAG, "Scheduling reconnect #$reconnectAttempts in ${delayMs / 1000}s (epoch=$myEpoch)")
             delay(delayMs)
 
-            // 重连前检查: epoch 是否已过时、用户是否已断开
+            // 重连前检查: epoch 是否已过时、用户是否已断开、网络是否可用
+            // HaohaoChat v26.06.7: 断网时跳过本次尝试（下一轮退避继续），
+            // 避免无网期间每 60s 空转建立注定失败的 TCP
+            val networkOk = try { isNetworkAvailable?.invoke() ?: true } catch (_: Exception) { true }
             if (isActive && connectionEpoch.get() == myEpoch && !isUserDisconnected && !authFailed) {
-                Log.i(LOG_TAG, "Attempting reconnect #$reconnectAttempts...")
-                connect(topic, onMessage)
+                if (!networkOk) {
+                    Log.d(LOG_TAG, "Reconnect skipped: no network available (will retry next backoff)")
+                } else {
+                    Log.i(LOG_TAG, "Attempting reconnect #$reconnectAttempts...")
+                    connect(topic, onMessage)
+                }
             } else {
                 Log.d(LOG_TAG, "Reconnect cancelled (stale/user-disconnected/auth-failed)")
             }

@@ -49,7 +49,8 @@ class DefaultSyncOnNotifiableEvent(
 
                 if (!appForegroundStateService.isInForeground.value) {
                     // Give the sync some time to complete in background
-                    delay(10.seconds)
+                    // HaohaoChat v26.06.7: 10s→15s，降低 sync 未完成导致 EventNotFound→fallback 通知的概率
+                    delay(15.seconds)
                 }
             }
         } finally {

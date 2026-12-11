@@ -27,7 +27,6 @@ import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkRequest
-import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -85,9 +84,8 @@ class PushForegroundService : Service() {
     // HaohaoChat v26.06.4: 网络状态监听，网络恢复时自动重连 WebSocket
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
-    // HaohaoChat v26.06.5: WifiLock 防止 WiFi 休眠 (无 SIM 卡时 WiFi 是唯一网络通道)
-    private var wifiLock: WifiManager.WifiLock? = null
-    // HaohaoChat v26.06.5: WakeLock 确保处理推送消息时 CPU 不休眠
+    // HaohaoChat v26.06.7: WakeLock 改为消息处理期短持（原为全程持有，阻断 Doze 耗电 3-8%/天）
+    // WifiLock 已移除：FGS + OkHttp PING 已足够让系统维持连接，无需强行锁住 WiFi
     private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onCreate() {
@@ -96,8 +94,7 @@ class PushForegroundService : Service() {
         Log.i(LOG_TAG, "onCreate: PushForegroundService created")
         createNotificationChannel()
         registerNetworkCallback()
-        acquireWifiLock()
-        acquireWakeLock()
+        // HaohaoChat v26.06.7: 不再在 onCreate 全程持有 WifiLock/WakeLock
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -142,7 +139,6 @@ class PushForegroundService : Service() {
         super.onDestroy()
         Log.i(LOG_TAG, "onDestroy: stopping WebSocket")
         unregisterNetworkCallback()
-        releaseWifiLock()
         releaseWakeLock()
         try {
             wsClient?.disconnect()
@@ -248,6 +244,12 @@ class PushForegroundService : Service() {
             val request = NetworkRequest.Builder().build()
             networkCallback = object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
+                    // HaohaoChat v26.06.7: 加 isConnected 守卫——网络切换瞬间（WiFi↔蜂窝）
+                    // 会触发多次 onAvailable，避免把刚建立的连接断开重连
+                    if (isConnected()) {
+                        Log.d(LOG_TAG, "Network available but WS already connected, skip reconnect")
+                        return
+                    }
                     Log.i(LOG_TAG, "Network available, reconnecting WebSocket")
                     val topic = currentTopic
                     if (topic != null) {
@@ -276,54 +278,24 @@ class PushForegroundService : Service() {
         networkCallback = null
     }
 
-    // ==================== WifiLock & WakeLock (v26.06.5) ====================
+    // ==================== WakeLock (v26.06.7 短持) ====================
 
-    // HaohaoChat v26.06.5: WifiLock 防止 WiFi 在屏幕关闭时休眠
-    // 无 SIM 卡时 WiFi 是唯一网络通道，WiFi 休眠 = 推送断开
-    // WIFI_MODE_FULL_HIGH_PERF: 最高性能模式，不降低 WiFi 功耗
-    private fun acquireWifiLock() {
-        try {
-            val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-            wifiLock = wifiManager?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "haohao_push_wifi_lock")
-            wifiLock?.let { lock ->
-                lock.setReferenceCounted(false)
-                if (!lock.isHeld) {
-                    lock.acquire()
-                    Log.i(LOG_TAG, "✅ WifiLock acquired (WIFI_MODE_FULL_HIGH_PERF)")
-                }
-            }
-        } catch (e: Exception) {
-            Log.w(LOG_TAG, "Failed to acquire WifiLock", e)
-        }
-    }
-
-    private fun releaseWifiLock() {
-        try {
-            wifiLock?.let { lock ->
-                if (lock.isHeld) {
-                    lock.release()
-                    Log.i(LOG_TAG, "WifiLock released")
-                }
-            }
-            wifiLock = null
-        } catch (_: Exception) {}
-    }
-
-    // HaohaoChat v26.06.5: WakeLock 确保处理推送消息时 CPU 不休眠
-    // PARTIAL_WAKE_LOCK: 仅保持 CPU 运行，不点亮屏幕
-    private fun acquireWakeLock() {
-        try {
+    // HaohaoChat v26.06.7: WakeLock 改为仅在处理推送消息期间短持
+    // 原实现（v26.06.5）在 onCreate 全程持有 PARTIAL_WAKE_LOCK，阻断 Doze，待机多耗 3-8%/天
+    // 新实现: handlePushMessage 入口 acquire(30s timeout)，处理完立即释放；30s 超时兜底防泄漏
+    private fun holdCpuForMessageProcessing(): PowerManager.WakeLock? {
+        return try {
             val powerManager = applicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
-            wakeLock = powerManager?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "haohao_push_wake_lock")
-            wakeLock?.let { lock ->
-                lock.setReferenceCounted(false)
-                if (!lock.isHeld) {
-                    lock.acquire()
-                    Log.i(LOG_TAG, "✅ WakeLock acquired (PARTIAL_WAKE_LOCK)")
-                }
+            val lock = powerManager?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "haohao_push_wake_lock")
+            lock?.let {
+                it.setReferenceCounted(false)
+                it.acquire(30_000L) // 30s 超时兜底，防止处理异常时锁泄漏
+                Log.d(LOG_TAG, "WakeLock acquired for message processing (30s timeout)")
             }
+            lock
         } catch (e: Exception) {
             Log.w(LOG_TAG, "Failed to acquire WakeLock", e)
+            null
         }
     }
 
@@ -332,7 +304,7 @@ class PushForegroundService : Service() {
             wakeLock?.let { lock ->
                 if (lock.isHeld) {
                     lock.release()
-                    Log.i(LOG_TAG, "WakeLock released")
+                    Log.d(LOG_TAG, "WakeLock released")
                 }
             }
             wakeLock = null
@@ -393,15 +365,24 @@ class PushForegroundService : Service() {
         wsClient = null
 
         // 创建新客户端并连接
-        wsClient = NtfyWebSocketClient()
+        val client = NtfyWebSocketClient()
+        wsClient = client
 
+        // HaohaoChat v26.06.7: 注入断网感知，重连前跳过注定失败的 TCP 尝试
+        client.isNetworkAvailable = {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            val network = cm?.activeNetwork
+            network != null && cm.getNetworkCapabilities(network)?.hasCapability(
+                android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET
+            ) == true
+        }
         // HaohaoChat: 恢复 lastMessageId，避免断连期间消息丢失
         val savedMsgId = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(PREF_KEY_LAST_MSG_ID, null)
-        wsClient!!.restoreLastMessageId(savedMsgId)
+        client.restoreLastMessageId(savedMsgId)
 
         // HaohaoChat: 设置回调，将 lastMessageId 持久化到 SharedPreferences
-        wsClient!!.onMessageIdUpdated = { id ->
+        client.onMessageIdUpdated = { id ->
             try {
                 getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                     .edit()
@@ -411,12 +392,12 @@ class PushForegroundService : Service() {
         }
 
         // HaohaoChat v26.06.5: 认证失败回调 — 通知用户服务端 ACL 配置错误
-        wsClient!!.onAuthFailed = {
+        client.onAuthFailed = {
             Log.e(LOG_TAG, "🚫 WebSocket auth failed! ntfy ACL may be 'write-only', need 'read-write'")
             updateNotification("⚠️ 推送认证失败 - 请检查服务端 ACL 配置")
         }
 
-        val connected = wsClient!!.connect(topic) { message ->
+        val connected = client.connect(topic) { message ->
             handlePushMessage(message)
         }
 
@@ -440,6 +421,8 @@ class PushForegroundService : Service() {
     private fun handlePushMessage(message: String) {
         Log.d(LOG_TAG, "handlePushMessage: received ${message.take(120)}")
 
+        // HaohaoChat v26.06.7: 仅在消息处理期间短持 CPU（30s 超时兜底）
+        val heldLock = holdCpuForMessageProcessing()
         try {
             // ntfy 发送的 JSON 格式:
             // {"id":"xxx","time":1234,"event":"message","topic":"up_xxx","message":"{...}","title":"...","priority":...}
@@ -473,6 +456,9 @@ class PushForegroundService : Service() {
             Log.d(LOG_TAG, "✅ Forwarded push message to connector (${matrixPayload.length} bytes)")
         } catch (e: Exception) {
             Log.e(LOG_TAG, "❌ Failed to forward push message", e)
+        } finally {
+            // HaohaoChat v26.06.7: 处理完毕立即释放 CPU（锁本身也有 30s 超时兜底）
+            releaseWakeLock()
         }
     }
 
