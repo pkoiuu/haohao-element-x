@@ -60,9 +60,16 @@ object Versions {
     /**
      * Compile SDK version. Must be updated when a new Android version is released.
      * When updating COMPILE_SDK, please also update BUILD_TOOLS_VERSION.
-     * HaohaoChat v26.06.7: 36→37（coil 3.6.3 等新依赖要求 compileSdk 37，与上游一致）
+     * HaohaoChat v26.06.7: 36→37（coil 3.6.3 要 37；COMPILE_SDK_MINOR=1 补足
+     * Compose foundation 1.13.1 要求的 compileSdk 37.1，与上游一致）
      */
     const val COMPILE_SDK = 37
+
+    /**
+     * Compile SDK minor version (API 37 起平台按 minor 细分：37.0/37.1/37.2)。
+     * AGP 9 支持 compileSdkMinor；组合结果 37.1 对应平台包 platforms;android-37.1。
+     */
+    const val COMPILE_SDK_MINOR = 1
 
     /**
      * Build tools version. Must be kept in sync with COMPILE_SDK.
