@@ -7,7 +7,7 @@ android_gradle_plugin = "9.2.1"
 # When updating this, please also update the version in the file ./idea/kotlinc.xml
 kotlin = "2.3.20"
 kotlinpoet = "2.3.0"
-ksp = "2.3.9"
+ksp = "2.3.14"
 firebaseAppDistribution = "5.2.1"
 
 # AndroidX
@@ -22,7 +22,7 @@ camera = "1.6.1"
 work = "2.11.2"
 
 # Compose
-compose_bom = "2026.05.01"
+compose_bom = "2026.12.00"
 
 # Coroutines
 coroutines = "1.11.0"
@@ -39,7 +39,7 @@ datetime = "0.8.0"
 serialization_json = "1.11.0"
 
 #other
-coil = "3.4.0"
+coil = "3.6.3"
 # Rollback to 1.0.4, 1.0.5 has this issue: https://github.com/airbnb/Showkase/issues/420
 showkase = "1.0.5"
 # There is some custom logic in `RootFlowNode` that may break because it reuses some Appyx internal APIs.
@@ -54,7 +54,7 @@ haze = "1.7.2"
 dependencyAnalysis = "3.15.0"
 
 # DI
-metro = "1.1.1"
+metro = "1.6.1"
 
 # Auto service
 autoservice = "1.1.1"
@@ -125,7 +125,7 @@ androidx_preference = "androidx.preference:preference:1.2.1"
 androidx_webkit = "androidx.webkit:webkit:1.16.0"
 
 androidx_compose_bom = { module = "androidx.compose:compose-bom", version.ref = "compose_bom" }
-androidx_compose_material3 = { module = "androidx.compose.material3:material3", version = '1.5.0-alpha15' }
+androidx_compose_material3 = { module = "androidx.compose.material3:material3" }
 androidx_compose_material3_windowsizeclass = { module = "androidx.compose.material3:material3-window-size-class" }
 androidx_compose_material3_adaptive = "androidx.compose.material3:material3-adaptive-android:1.0.0-alpha06"
 androidx_compose_ui = { module = "androidx.compose.ui:ui" }
@@ -147,7 +147,7 @@ accompanist_permission = { module = "com.google.accompanist:accompanist-permissi
 squareup_seismic = "com.squareup:seismic:1.0.3"
 
 # network
-network_okhttp_bom = "com.squareup.okhttp3:okhttp-bom:5.3.2"
+network_okhttp_bom = "com.squareup.okhttp3:okhttp-bom:5.5.1"
 network_okhttp_logging = { module = "com.squareup.okhttp3:logging-interceptor" }
 network_okhttp_okhttp = { module = "com.squareup.okhttp3:okhttp" }
 network_okhttp = { module = "com.squareup.okhttp3:okhttp" }
