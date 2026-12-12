@@ -3,9 +3,9 @@
 
 [versions]
 # Project
-android_gradle_plugin = "9.2.1"
+android_gradle_plugin = "9.3.2"
 # When updating this, please also update the version in the file ./idea/kotlinc.xml
-kotlin = "2.3.20"
+kotlin = "2.4.21"
 kotlinpoet = "2.3.0"
 ksp = "2.3.14"
 firebaseAppDistribution = "5.2.1"
