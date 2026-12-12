@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (c) 2025 Element Creations Ltd.
  * Copyright 2022-2025 New Vector Ltd.
  *
@@ -109,10 +109,14 @@ android {
             )
             signingConfig = signingConfigs.getByName("debug")
 
-            // R8/minify 已关闭：个人使用无需代码压缩和混淆，构建时间从 ~1h 降至 ~5min
-            // 如需恢复，将下面的注释放开并删除 isMinifyEnabled = false
+            // HaohaoChat v26.06.7: 开启 R8（shrink + optimize，fdroid 规则 -dontobfuscate 保持不混淆）
+            // keep 规则注册在下方 androidComponents 的 variant.sources.keepRules（AGP 9 DSL），
+            // 目录: app/proguard/common + app/proguard/fdroid（内容取自上游 develop 同名目录）
             optimization {
-                enable = false
+                enable = true
+                keepRules {
+                    includeDefault = true
+                }
             }
         }
 
@@ -154,6 +158,17 @@ androidComponents {
     )
 
     onVariants { variant ->
+        // HaohaoChat v26.06.7: 注册 R8 keep 规则源目录（AGP 9+ DSL，取代已废弃的 keepRules.files）
+        // 与上游 develop 一致：release 构建加载 app/proguard/common，fdroid 变体额外加载 app/proguard/fdroid
+        if (variant.buildType != "debug") {
+            variant.sources.keepRules?.let { keepRules ->
+                keepRules.addStaticSourceDirectory("proguard/common")
+                if (variant.flavorName == "fdroid") {
+                    keepRules.addStaticSourceDirectory("proguard/fdroid")
+                }
+            }
+        }
+
         // Assigns a different version code for each output APK
         // other than the universal APK.
         variant.outputs.forEach { output ->
