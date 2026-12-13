@@ -227,6 +227,8 @@ class DefaultNotificationResultProcessor(
 
         // Finally, process other notifications (messages, invites, generic notifications, etc.)
         if (nonRingingCallEvents.isNotEmpty()) {
+            // HaohaoChat v26.06.7-rc3: 诊断标记 6/6 — 通知即将显示（推给 NotificationEventReceiver）
+            android.util.Log.i("PushDiag", "⑥Notifications DISPLAYING: ${nonRingingCallEvents.size} events, types=${nonRingingCallEvents.map { it::class.simpleName }}")
             onNotifiableEventReceived.onNotifiableEventsReceived(nonRingingCallEvents)
         }
         } catch (e: Exception) {

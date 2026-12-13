@@ -148,6 +148,8 @@ class DefaultPushHandler(
             // 修复：hasPendingWork 检查会在 Worker 运行中阻止新 push 触发处理，
             // 导致后续消息只存入数据库但不被处理
             Timber.d("Submitting notification sync work for session $userId")
+            // HaohaoChat v26.06.7-rc3: 诊断标记 4/5 — WorkManager 任务已提交
+            android.util.Log.i("PushDiag", "④handleInternal: WorkManager submitted for $userId eventId=${pushData.eventId.value}")
             workManagerScheduler.submit(syncPendingNotificationsRequestFactory.create(userId))
 
             return true

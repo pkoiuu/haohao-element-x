@@ -63,6 +63,8 @@ class FetchPendingNotificationsWorker(
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         Timber.d("FetchNotificationsWorker started")
+        // HaohaoChat v26.06.7-rc3: 诊断标记 5/5 — Worker 启动（Log.i 不被过滤）
+        android.util.Log.i("PushDiag", "⑤Worker doWork START attempt=$runAttemptCount")
         // RunCatching for test in debug mode
         val sessionId = runCatchingExceptions {
             inputData.getString(SyncPendingNotificationsRequestBuilder.SESSION_ID)?.let(::SessionId)
@@ -101,6 +103,8 @@ class FetchPendingNotificationsWorker(
             checkNetworkConnection(requests)?.let { failure -> return failure }
 
             Timber.d("Fetching ${requests.size} push requests")
+            // HaohaoChat v26.06.7-rc3: 诊断标记 — 解析事件前
+            android.util.Log.i("PushDiag", "⑤Worker fetching ${requests.size} pending requests")
 
             val pendingAnalyticTransactions = requests.mapNotNull { request ->
                 analyticsService.finishLongRunningTransaction(AnalyticsLongRunningTransaction.PushToWorkManager(request.eventId))
@@ -117,11 +121,15 @@ class FetchPendingNotificationsWorker(
                             transaction.finish()
                         }
                         // Update the resolved results in the queue
+                        // HaohaoChat v26.06.7-rc3: 诊断标记 — resolveEvents 成功，结果分布
+                        android.util.Log.i("PushDiag", "⑤Worker resolved ${results.size} events: " +
+                            results.values.groupingBy { it.isSuccess }.eachCount())
                         resultProcessor.emit(results)
                         results
                     },
                     onFailure = { throwable ->
                         // This is a failure at the fetch notification setup, not a failure for a single fetch notification operation
+                        android.util.Log.e("PushDiag", "⑤Worker resolveEvents SETUP FAILED: ${throwable.message}")
                         return handleSetupError(sessionId, requests, pendingAnalyticTransactions, throwable)
                     }
                 )
@@ -169,6 +177,7 @@ class FetchPendingNotificationsWorker(
             }
         }
 
+        android.util.Log.i("PushDiag", "⑤Worker doWork END: lastHadNetworkError=$lastHadNetworkError totalProcessed=$totalProcessed")
         return if (lastHadNetworkError) Result.retry() else Result.success()
     }
 

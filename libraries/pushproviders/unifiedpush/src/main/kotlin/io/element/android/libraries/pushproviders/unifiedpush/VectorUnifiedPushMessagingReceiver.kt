@@ -63,6 +63,8 @@ class VectorUnifiedPushMessagingReceiver : MessagingReceiver() {
         // Start the foreground service to ensure the device stays awake while we handle the push and schedule and run the work.
         fetchPushForegroundServiceManager.start()
 
+        // HaohaoChat v26.06.7-rc3: 诊断标记 1/5 — connector→App 交接点（Log.i 不经 Timber 树，永不被过滤）
+        android.util.Log.i("PushDiag", "①onMessage: size=${message.content.size} decrypted=${message.decrypted} instance=$instance")
         Timber.tag(loggerTag.value).d("New message, decrypted: ${message.decrypted}, size: ${message.content.size}")
 
         // HaohaoChat: 使用 goAsync() + runBlocking 确保 BroadcastReceiver 有足够时间处理消息
@@ -75,6 +77,8 @@ class VectorUnifiedPushMessagingReceiver : MessagingReceiver() {
                 runBlocking {
                     val pushData = pushParser.parse(message.content, instance)
                     if (pushData == null) {
+                        // HaohaoChat v26.06.7-rc3: 诊断标记 2/5 — parse 失败
+                        android.util.Log.i("PushDiag", "②parse FAILED: content=${String(message.content).take(200)}")
                         Timber.tag(loggerTag.value).w("Invalid data received from UnifiedPush")
                         pushHandler.handleInvalid(
                             providerInfo = "${UnifiedPushConfig.NAME} - $instance",
@@ -82,11 +86,15 @@ class VectorUnifiedPushMessagingReceiver : MessagingReceiver() {
                         )
                         fetchPushForegroundServiceManager.stop()
                     } else {
+                        // HaohaoChat v26.06.7-rc3: 诊断标记 2/5 — parse 成功
+                        android.util.Log.i("PushDiag", "②parse OK: eventId=${pushData.eventId.value} roomId=${pushData.roomId.value}")
                         Timber.tag(loggerTag.value).d("Push data parsed, handling...")
                         val handled = pushHandler.handle(
                             pushData = pushData,
                             providerInfo = "${UnifiedPushConfig.NAME} - $instance",
                         )
+                        // HaohaoChat v26.06.7-rc3: 诊断标记 3/5 — handle 返回值
+                        android.util.Log.i("PushDiag", "③handle returned: $handled")
                         Timber.tag(loggerTag.value).d("Push handled: $handled")
 
                         if (!handled) {
@@ -95,6 +103,7 @@ class VectorUnifiedPushMessagingReceiver : MessagingReceiver() {
                     }
                 }
             } catch (e: Exception) {
+                android.util.Log.e("PushDiag", "onMessage EXCEPTION", e)
                 Timber.tag(loggerTag.value).e(e, "Error handling push message")
             } finally {
                 pendingResult.finish()
