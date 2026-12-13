@@ -36,15 +36,17 @@ jobs:
 
     steps:
       # 1. 释放磁盘空间（Ubuntu runner 只有 14GB 可用）
+      # HaohaoChat v26.06.8: 收紧清理范围提速（tool-cache/docker-images 清理各耗时 2-4min，
+      # 本构建只需 ~20GB，runner 15GB+swap 足够，无需激进清理）
       - name: Free Disk Space
         uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be
         with:
-          tool-cache: true
+          tool-cache: false
           android: false
           dotnet: true
           haskell: true
           large-packages: false
-          docker-images: true
+          docker-images: false
           swap-storage: false
 
       # 2. 检出代码（不需要 enterprise submodule，FOSS 构建）
@@ -61,10 +63,12 @@ jobs:
           java-version: '21'
 
       # 4. 配置 Gradle（自动缓存依赖和构建结果）
+      # HaohaoChat v26.06.8: 缓存始终可写——public 仓库 Actions 免费无限，
+      # feature 分支/ tag 构建也能写缓存，避免每次全量解析依赖（约省 3-4min）
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
+          cache-read-only: false
 
       # 5. 移除 Windows 专用的 AAPT2 覆盖配置
       #    Linux CI 上 Maven AAPT2 工作正常，不需要 build-tools 覆盖
