@@ -38,16 +38,7 @@ class DefaultEnterpriseService : EnterpriseService {
     }
 
     override fun firebasePushGateway(): String? = null
-
-    /**
-     * 自定义 UnifiedPush 默认 Push Gateway URL。
-     *
-     * 当 ntfy server 的 discover API 不可达时，Element X 会 fallback 到这个 URL。
-     * 必须指向你的 ntfy server（或公共 gateway）的 Matrix Push Gateway 端点。
-     *
-     * 格式: https://your-ntfy-server.com/_matrix/push/v1/notify
-     */
-    override fun unifiedPushDefaultPushGateway(): String? = "https://notify.hhj520.top/_matrix/push/v1/notify"
+    override fun unifiedPushDefaultPushGateway(): String? = null
 
     override fun bugReportUrlFlow(sessionId: SessionId?): Flow<BugReportUrl> {
         return flowOf(BugReportUrl.UseDefault)

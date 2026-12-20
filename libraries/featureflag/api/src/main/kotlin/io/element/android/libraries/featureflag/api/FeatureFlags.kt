@@ -33,10 +33,7 @@ enum class FeatureFlags(
         key = "feature.syncOnPush",
         title = "Sync on push",
         description = "Subscribe to room sync when a push is received",
-        // HaohaoChat: 已关闭 SyncOnPush。
-        // 开启时，第一次推送后 sync 会缓存事件到 NotificationClient 共享状态，
-        // 导致后续推送的 getNotifications() 返回 EventFilteredOut，通知不显示。
-        defaultValue = { false },
+        defaultValue = { true },
         isFinished = false,
     ),
     OnlySignedDeviceIsolationMode(

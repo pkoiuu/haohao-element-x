@@ -4,11 +4,6 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
  * Please see LICENSE files in the repository root for full details.
- *
- * 修改说明:
- * 1. 减少 debounce 时间从 300ms 到 150ms，加快网络状态更新速度
- * 2. 增加初始状态的二次检查机制，避免启动时短暂显示离线
- * 3. 使用 WhileSubscribed(5000) 避免频繁重建 Flow
  */
 
 @file:OptIn(FlowPreview::class)
@@ -91,37 +86,22 @@ class DefaultNetworkMonitor(
                 }
             }
         }
-
-        // 优化：主动查询当前网络状态并记录日志
-        val initialStatus = connectivityManager.activeNetworkStatus()
-        trySendBlocking(initialStatus)
-        Timber.d("Subscribe, initial network status: $initialStatus")
-
-        // 优化：如果初始状态是 Disconnected，延迟 100ms 后再次检查（给系统时间完成网络连接）
-        if (initialStatus == NetworkStatus.Disconnected) {
-            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                val retryStatus = connectivityManager.activeNetworkStatus()
-                Timber.d("Retry initial network status after 100ms: $retryStatus")
-                if (retryStatus == NetworkStatus.Connected) {
-                    trySendBlocking(NetworkStatus.Connected)
-                }
-            }, 100)
-        }
-
+        trySendBlocking(connectivityManager.activeNetworkStatus())
         val request = NetworkRequest.Builder().build()
 
         connectivityManager.registerNetworkCallback(request, callback)
+        Timber.d("Subscribe")
         awaitClose {
             Timber.d("Unsubscribe")
             connectivityManager.unregisterNetworkCallback(callback)
         }
     }
         .distinctUntilChanged()
-        .debounce(150)  // 从 300ms 减少到 150ms，加快状态更新速度
+        .debounce(300)
         .onEach {
             Timber.d("NetworkStatus changed=$it")
         }
-        .stateIn(appCoroutineScope, SharingStarted.WhileSubscribed(5000), connectivityManager.activeNetworkStatus())
+        .stateIn(appCoroutineScope, SharingStarted.WhileSubscribed(), connectivityManager.activeNetworkStatus())
 
     private fun ConnectivityManager.activeNetworkStatus(): NetworkStatus {
         return if (activeNetwork != null) NetworkStatus.Connected else NetworkStatus.Disconnected
